@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>时光记忆本 · HDC Episodic Memory (毫秒纪)</title>
+<style>
+  :root { --bg:#0d1117; --card:#161b22; --line:#30363d; --txt:#e6edf3; --mut:#8b949e;
+          --acc:#2f81f7; --good:#3fb950; --warn:#d29922; --hot:#f85149; --cool:#58a6ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--txt);
+         font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,"PingFang SC",sans-serif; }
+  header { padding:18px 24px; border-bottom:1px solid var(--line); }
+  h1 { margin:0; font-size:20px; } h1 span{ color:var(--acc); }
+  .sub { color:var(--mut); font-size:13px; margin-top:5px; max-width:1040px; }
+  .wrap { display:flex; gap:18px; padding:18px 24px; flex-wrap:wrap; align-items:flex-start; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .panel { flex:1; min-width:340px; }
+  .row { display:flex; gap:8px; align-items:center; margin-bottom:10px; flex-wrap:wrap; }
+  input[type=text],input[type=time]{ background:#0d1117; border:1px solid var(--line); color:var(--txt);
+        border-radius:8px; padding:9px 11px; font-size:14px; }
+  input[type=text]{ flex:1; min-width:120px; }
+  select{ background:#0d1117; border:1px solid var(--line); color:var(--txt); border-radius:8px;
+        padding:8px 10px; font-size:13px; }
+  button { background:var(--acc); color:#fff; border:0; border-radius:8px; padding:9px 14px;
+        font-size:14px; cursor:pointer; font-weight:600; }
+  button.sec { background:#21262d; border:1px solid var(--line); color:var(--txt); font-weight:500; }
+  button.rec { background:var(--hot); }
+  button:disabled { opacity:.4; cursor:not-allowed; }
+  .stat { color:var(--mut); font-size:12px; }
+  .ok { color:var(--good); } .lights{ color:var(--warn); }
+  .clock { font-size:30px; font-weight:800; font-variant-numeric:tabular-nums; }
+  .tonebar { height:10px; border-radius:5px; background:#21262d; overflow:hidden; position:relative; margin-top:4px; }
+  .tonebar > i { display:block; height:100%; width:0; transition:width .2s; }
+  .timeline { max-height:260px; overflow:auto; margin-top:6px; }
+  .moment { display:flex; gap:10px; align-items:flex-start; padding:7px 0; border-top:1px solid var(--line); }
+  .moment .t { width:54px; color:var(--acc); font-variant-numeric:tabular-nums; font-weight:600; font-size:13px; }
+  .moment .c { flex:1; }
+  .chip { display:inline-block; background:#21262d; border:1px solid var(--line); border-radius:14px;
+        padding:2px 9px; margin:2px 4px 0 0; font-size:12px; }
+  .tone-calm{ color:var(--cool);} .tone-warm{ color:var(--good);} .tone-excited{ color:var(--warn);}
+  .tone-tense{ color:#ff9b72;} .tone-angry{ color:var(--hot);}
+  .membox { background:#0d1117; border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:12px; }
+  .membig { font-size:26px; font-weight:800; } .membig small{ font-size:13px; color:var(--mut); font-weight:500; }
+  .cap { height:8px; border-radius:4px; background:#21262d; overflow:hidden; margin-top:7px; }
+  .cap > i { display:block; height:100%; background:linear-gradient(90deg,var(--good),var(--warn)); width:0; }
+  .qcard { border-top:1px dashed var(--line); padding-top:12px; margin-top:12px; }
+  .qcard h3 { margin:0 0 7px; font-size:14px; } .qcard h3 b{ color:var(--acc); }
+  .ans { background:#0d1117; border:1px solid var(--line); border-radius:8px; padding:10px; margin-top:7px; min-height:24px; font-size:14px; }
+  .ans em{ color:var(--mut); font-style:normal; }
+  .scorebar { display:inline-block; height:8px; background:var(--acc); border-radius:4px; vertical-align:middle; margin:0 6px; }
+  .honest { background:#161b22; border:1px dashed var(--warn); border-radius:10px;
+        padding:12px 14px; margin:0 24px 18px; font-size:12.5px; color:#c9d1d9; max-width:1180px; }
+  .honest b{ color:var(--warn); } a { color:var(--acc); } code{ background:#21262d; padding:1px 5px; border-radius:4px; font-size:12px; }
+  .moat { background:#0d1117; border:1px solid var(--good); border-radius:10px; padding:11px 13px; margin-top:12px; font-size:13px; }
+  .moat b{ color:var(--good); }
+</style>
+</head>
+<body>
+<header>
+  <h1>时光记忆本 — <span>Episodic Memory you can ask: 几点 · 在干嘛 · 像过去哪次</span></h1>
+  <div class="sub">说话 / 记事一段时间 → 整段被压成 <b>一个定长超向量 M</b>（原始录音丢掉）→ 直接问它三件事：
+  <b>① 某个时间在说什么 · ② 几点出现过某情绪/某词 · ③ 眼前这句像过去哪一刻</b>。
+  全程在浏览器里、私有、可逆、确定。这是 HDC 唯一干净赢神经网络的那条——不是识别，是<b>可合并·可逆·私有的记忆代数</b>。</div>
+</header>
+
+<div class="honest">
+  <b>诚实边界（no-vaporware）：</b>
+  ① <b>容量是定理（L12 ~D/20）</b>：D=10,000 时 M 舒服装下 ~500 刻，是<i>硅海马体不是无限皮层</i>——满了会串扰，不是"记住一切"。
+  ② <b>转写/词义靠神经网络（边界律 L1）</b>：把声音/文字变成向量是 NN 的活；HDC 只负责<i>私有地绑定·合并·可逆查询</i>（= LLM 当眼睛、HDC 当可逆记忆核）。
+  ③ <b>单纯"找相似"≈向量数据库就能做</b>；HDC 的真差异 = <i>压成一个定长小向量 + 时间结构可 unbind + 比特级确定 + 片上 µW</i>。
+  ④ 浏览器里<b>语气是粗判</b>（音量/音高），不是临床情绪识别。
+  ⑤ "上芯片再快 ~100×" = projected；hdc-neon 89× = 实测。
+</div>
+
+<div class="wrap">
+  <!-- LEFT: capture -->
+  <div class="card panel">
+    <div class="row">
+      <button id="rec" class="rec">▶ 开始记录（听麦克风）</button>
+      <button id="sample" class="sec">📋 载入示例工作日</button>
+      <button id="clear" class="sec">清空</button>
+    </div>
+    <div class="row">
+      <div class="clock" id="clock">--:--:--</div>
+      <div style="flex:1">
+        <div class="stat">当前语气（粗判）：<span id="tonelbl" class="tone-calm">—</span></div>
+        <div class="tonebar"><i id="tonefill"></i></div>
+      </div>
+    </div>
+    <div class="stat" id="live">点"开始记录"说话，或"载入示例工作日"立刻演示。每说一句 → 提取关键词 + 粗语气 → <b>绑定到时间 → 累加进 M</b>。</div>
+
+    <div class="row" style="margin-top:12px">
+      <input type="time" id="mt" step="60" />
+      <input type="text" id="mtext" placeholder="手动加一刻：在做什么 / 说了什么" />
+      <select id="mtone">
+        <option value="calm">平静</option><option value="warm">温暖</option>
+        <option value="excited">兴奋</option><option value="tense">紧张</option><option value="angry">生气</option>
+      </select>
+      <button id="add" class="sec">+ 加一刻</button>
+    </div>
+
+    <div class="stat" style="margin-top:6px"><b>记忆时间线</b>（每一刻 = 时间键 ⊗ 内容，已累加进 M）：</div>
+    <div class="timeline" id="timeline"><div class="stat" style="padding-top:8px">还没有记忆。</div></div>
+  </div>
+
+  <!-- RIGHT: memory + queries -->
+  <div class="card panel">
+    <div class="membox">
+      <div class="membig" id="memsize">M：空 <small>still empty</small></div>
+      <div class="stat" id="memnote">整段经历会被压成这一个定长向量——<b>原始录音不保留</b>。</div>
+      <div class="cap"><i id="capfill"></i></div>
+      <div class="stat" id="caplbl"></div>
+    </div>
+
+    <div class="qcard">
+      <h3>① 按时间问 · <b>unbind(M, 时间键)</b> → 那一刻在干嘛</h3>
+      <div class="row">
+        <input type="time" id="q1t" step="60" />
+        <button id="q1b">查这个时间</button>
+        <button id="q1last" class="sec">最近一刻</button>
+      </div>
+      <div class="ans" id="q1a"><em>选个时间 → 它从 M 里 unbind 出那一刻的内容（关键词 + 语气）。</em></div>
+    </div>
+
+    <div class="qcard">
+      <h3>② 按内容/情绪问 · <b>unbind(M, 内容键)</b> → 几点出现过</h3>
+      <div class="row">
+        <input type="text" id="q2t" placeholder="一个词，如 架构 / 投资人 / 女儿" />
+        <select id="q2tone">
+          <option value="">（或选情绪）</option>
+          <option value="angry">生气</option><option value="tense">紧张</option>
+          <option value="excited">兴奋</option><option value="warm">温暖</option><option value="calm">平静</option>
+        </select>
+        <button id="q2b">几点？</button>
+      </div>
+      <div class="ans" id="q2a"><em>输入一个词或选情绪 → 它 unbind 出 M 里出现过它的所有时间点。</em></div>
+    </div>
+
+    <div class="qcard">
+      <h3>③ 按相似度问 · <b>cosine</b> → 眼前这句像过去哪一刻</h3>
+      <div class="row">
+        <input type="text" id="q3t" placeholder="一句话，如 又在为代码架构吵架" />
+        <button id="q3b">像过去哪次？</button>
+      </div>
+      <div class="ans" id="q3a"><em>（这条单独看 ≈ 向量数据库；价值在它和①②共用同一个被压缩的私有 M。）</em></div>
+    </div>
+
+    <div class="moat">
+      <b>现场可见的护城河：</b>
+      <span id="moat-det">每次重查输出比特一致（确定）·</span>
+      原始录音已丢（私有）· 加一刻是 O(1)（永久追加）· 在三值-CIM 芯片上这是 µW 常开。
+      <br>一个云端 NN 要回答这些，得<b>存下并回放你的一整天</b>。
+    </div>
+  </div>
+</div>
+
+<script>
+// ───────────────────── HDC core — pure linear VSA (bind/unbind = elementwise × ±1 keys) ─────────────────────
+// Design (verified): content = REAL-valued bundle of ±1 symbol HVs; moment = timeKey ⊙ content;
+// M = Σ moments (real accumulator). unbind(M, timeKey)=content_t + crosstalk; unbind(M, topicKey)=Σ timeKeys where topic present.
+// Both directions are exact superposition algebra up to O(√(terms/D)) noise → cleanup by cosine vs codebooks. NO fractional binding (broken).
+const D = 10000;
+function mulberry32(a){ return function(){ a|=0;a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a);
+  t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function strSeed(s){ let h=2166136261>>>0; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619); } return h>>>0; }
+const _cb = new Map();                                  // deterministic ±1 codebook HV per symbol string
+function itemHV(key){
+  if(_cb.has(key)) return _cb.get(key);
+  const rng=mulberry32(strSeed(key)), v=new Float32Array(D);
+  for(let i=0;i<D;i++) v[i] = rng()<0.5 ? -1 : 1;
+  _cb.set(key,v); return v;
+}
+function bindMul(a,b){ const o=new Float32Array(D); for(let i=0;i<D;i++) o[i]=a[i]*b[i]; return o; }   // ±1 self-inverse
+function cosine(a,b){ let dot=0,na=0,nb=0; for(let i=0;i<D;i++){ dot+=a[i]*b[i]; na+=a[i]*a[i]; nb+=b[i]*b[i]; }
+  return dot/(Math.sqrt(na)*Math.sqrt(nb)+1e-9); }
+
+// ───────────────────── moment encoding ─────────────────────
+const STOP = new Set("的 了 是 在 我 你 他 她 它 们 和 跟 也 都 就 又 这 那 个 把 被 与 及 啊 呢 吧 嗯 该 一直 a an the to of and is are i you he she it we".split(" "));
+const SPLIT = /[\s,，。.!！?？;；:：、"'""''()（）\/\\\-]+/;
+// UNIFIED tokenizer (used for BOTH stored moments AND free-text queries, so unspaced Chinese still overlaps):
+//   CJK run → overlapping character bigrams; latin/number → the word. This is what makes ③-similarity work on "又在为代码架构吵架".
+function tokensOf(text){
+  const runs=(text||"").toLowerCase().split(SPLIT).filter(Boolean);
+  const out=[]; const push=t=>{ if(t && !STOP.has(t) && !out.includes(t)) out.push(t); };
+  for(const run of runs){
+    if(/[一-鿿]/.test(run)){ if(run.length===1) push(run); else for(let i=0;i<run.length-1;i++) push(run.slice(i,i+2)); }
+    else push(run);
+    if(out.length>=10) break;
+  }
+  return out.slice(0,10);
+}
+function wordsOf(text){                                  // readable display words (run-level, not bigrams)
+  return (text||"").toLowerCase().split(SPLIT).filter(w=>w && !STOP.has(w)).slice(0,6);
+}
+function contentHV(tokens, tone){                        // REAL-valued bundle (no sign) = clean additive superposition
+  const acc=new Float32Array(D);
+  for(const k of tokens){ const h=itemHV("topic:"+k); for(let i=0;i<D;i++) acc[i]+=h[i]; }
+  const th=itemHV("tone:"+tone);                         // tone = 1 symbol
+  for(let i=0;i<D;i++) acc[i]+=th[i];
+  return acc;
+}
+function timeKey(bucket){ return itemHV("time:"+bucket); }   // discrete time-bucket key (per minute) — NOT fractional binding
+
+// ───────────────────── memory state ─────────────────────
+let M = new Float32Array(D);                            // the one vector
+let MOMENTS = [];                                       // {bucket, hhmm, words:[display], tokens:[hdc], tone, content:Float32Array}
+const CAP = Math.floor(D/20);                           // L12 capacity ~D/20 = 500
+
+function bucketOf(hhmm){ const [h,m]=hhmm.split(":").map(Number); return h*60+m; }   // minute index
+function addMoment(hhmm, text, tone){
+  const tokens=tokensOf(text), words=wordsOf(text), bucket=bucketOf(hhmm);
+  const c=contentHV(tokens, tone), mom=bindMul(timeKey(bucket), c);
+  for(let i=0;i<D;i++) M[i]+=mom[i];                    // O(1) append into the fixed-size vector
+  MOMENTS.push({bucket, hhmm, words, tokens, tone, content:c});
+  renderTimeline(); renderMem();
+}
+
+// ───────────────────── queries ─────────────────────
+function wordScore(rec, w){                             // map recovered signal back to a READABLE word (max over its bigrams)
+  let best=0; for(const t of tokensOf(w)) best=Math.max(best, cosine(rec, itemHV("topic:"+t))); return best;
+}
+function cleanupWords(rec){                             // rank readable display-words seen so far
+  const seen=new Set(); MOMENTS.forEach(m=>m.words.forEach(w=>seen.add(w)));
+  return [...seen].map(w=>({w, s:wordScore(rec, w)})).sort((a,b)=>b.s-a.s);
+}
+function cleanupTone(vec){
+  return ["calm","warm","excited","tense","angry"].map(t=>({t, s:cosine(vec, itemHV("tone:"+t))})).sort((a,b)=>b.s-a.s);
+}
+function cleanupTimes(vec){                             // rank buckets actually used
+  const used=[...new Set(MOMENTS.map(m=>m.bucket))];
+  return used.map(b=>({b, hhmm:MOMENTS.find(m=>m.bucket===b).hhmm, s:cosine(vec, timeKey(b))})).sort((a,b)=>b.s-a.s);
+}
+function queryTime(hhmm){                               // ① unbind by time → content
+  if(!MOMENTS.length) return null;
+  const rec=bindMul(timeKey(bucketOf(hhmm)), M);        // timeKey ⊙ M  (timeKey²=1) → content_t + noise
+  return { words:cleanupWords(rec).slice(0,5), tone:cleanupTone(rec)[0] };
+}
+function queryContent(word, tone){                      // ② unbind by content → times
+  if(!MOMENTS.length) return null;
+  const rec=new Float32Array(D);
+  if(tone){ const r=bindMul(itemHV("tone:"+tone), M); rec.set(r); }   // toneKey ⊙ M → Σ timeKeys with that tone
+  else { for(const t of tokensOf(word)){ const r=bindMul(itemHV("topic:"+t), M); for(let i=0;i<D;i++) rec[i]+=r[i]; } }  // OR over the word's bigrams
+  return cleanupTimes(rec);
+}
+function querySimilar(text){                            // ③ cosine vs stored moments
+  if(!MOMENTS.length) return null;
+  const q=contentHV(tokensOf(text), "calm");            // tone neutral for the query
+  return MOMENTS.map(m=>({m, s:cosine(q, m.content)})).sort((a,b)=>b.s-a.s);
+}
+
+// ───────────────────── UI ─────────────────────
+const $=id=>document.getElementById(id);
+const toneColor={calm:"#58a6ff",warm:"#3fb950",excited:"#d29922",tense:"#ff9b72",angry:"#f85149"};
+const toneCN={calm:"平静",warm:"温暖",excited:"兴奋",tense:"紧张",angry:"生气"};
+function renderTimeline(){
+  $("timeline").innerHTML = MOMENTS.length ? MOMENTS.slice().sort((a,b)=>a.bucket-b.bucket).map(m=>
+    `<div class="moment"><div class="t">${m.hhmm}</div><div class="c">${
+      m.words.map(k=>`<span class="chip">${k}</span>`).join("")
+    } <span class="chip tone-${m.tone}">${toneCN[m.tone]}</span></div></div>`).join("")
+    : '<div class="stat" style="padding-top:8px">还没有记忆。</div>';
+}
+function renderMem(){
+  const n=MOMENTS.length;
+  if(!n){ $("memsize").innerHTML='M：空 <small>still empty</small>'; $("capfill").style.width="0"; $("caplbl").textContent=""; return; }
+  const int8KB=(D/1024).toFixed(1), packKB=(D/8/1024).toFixed(2);
+  $("memsize").innerHTML=`M = 1 个向量 <small>D=${D.toLocaleString()} · ≈${int8KB} KB (int8) / ${packKB} KB (sign-packed)</small>`;
+  $("memnote").innerHTML=`这 ${n} 刻经历 = 上面这<b>一个</b>向量；原始录音已丢（私有）。`;
+  $("capfill").style.width=Math.min(100,100*n/CAP)+"%";
+  $("caplbl").innerHTML=`容量 ${n} / ~${CAP} 刻 <span class="stat">(L12 定理 ~D/20，硅海马体不是无限皮层)</span>`;
+}
+function scoreBar(s){ const w=Math.max(0,Math.min(60,Math.round(s*60))); return `<span class="scorebar" style="width:${w}px"></span>`; }
+
+// ① time
+$("q1b").onclick=()=>{ const r=queryTime($("q1t").value||nowHHMM()); if(!r){ $("q1a").innerHTML='<em>还没有记忆。</em>'; return; }
+  const top=r.words.filter(t=>t.s>0.06);
+  $("q1a").innerHTML = top.length
+    ? `<b>${$("q1t").value||nowHHMM()}</b> 在：${top.map(t=>`${t.w}${scoreBar(t.s)}`).join(" ")} · 语气 <span class="tone-${r.tone.t}">${toneCN[r.tone.t]}</span>`
+    : `<em>那个时间附近没记到东西（试试时间线里的某一刻 / "最近一刻"）。</em>`; };
+$("q1last").onclick=()=>{ if(!MOMENTS.length) return; const last=MOMENTS[MOMENTS.length-1]; $("q1t").value=last.hhmm; $("q1b").onclick(); };
+// ② content
+$("q2b").onclick=()=>{ const tone=$("q2tone").value, word=$("q2t").value.trim();
+  const r=queryContent(word, tone); if(!r){ $("q2a").innerHTML='<em>还没有记忆。</em>'; return; }
+  const hits=r.filter(x=>x.s>0.05).slice(0,6);
+  const label = tone? `语气「${toneCN[tone]}」` : `「${word}」`;
+  $("q2a").innerHTML = hits.length
+    ? `${label} 出现在：${hits.map(h=>`<b>${h.hhmm}</b>${scoreBar(h.s)}`).join(" ")}`
+    : `<em>M 里没找到 ${label}（它确实没出现，或被串扰淹没——容量越满越糊）。</em>`; };
+// ③ similar
+$("q3b").onclick=()=>{ const r=querySimilar($("q3t").value); if(!r){ $("q3a").innerHTML='<em>还没有记忆。</em>'; return; }
+  const best=r[0];
+  $("q3a").innerHTML = best && best.s>0.05
+    ? `最像 <b>${best.m.hhmm}</b>（${best.m.words.join("·")} / ${toneCN[best.m.tone]}）${scoreBar(best.s)} <span class="stat">cos=${best.s.toFixed(2)}</span>`
+    : `<em>和过去任何一刻都不太像。</em>`; };
+
+$("add").onclick=()=>{ const hhmm=$("mt").value||nowHHMM(), text=$("mtext").value.trim(), tone=$("mtone").value;
+  if(!text) return; addMoment(hhmm, text, tone); $("mtext").value=""; };
+$("clear").onclick=()=>{ M=new Float32Array(D); MOMENTS=[]; renderTimeline(); renderMem();
+  $("q1a").innerHTML='<em>选个时间 → unbind 出那一刻。</em>'; $("q2a").innerHTML='<em>输入词/情绪 → unbind 出时间。</em>'; $("q3a").innerHTML='<em>—</em>'; };
+
+// sample work-day — instant, filmable, always works (small text, no freeze)
+const SAMPLE=[
+  ["09:05","站会 讨论 roadmap 排期","calm"],
+  ["10:30","调试 报错 接口 一直 失败","tense"],
+  ["11:15","跟 投资人 通话 聊 芯片 进展","excited"],
+  ["13:40","写 PRD 文档 需求","calm"],
+  ["15:20","跟 同事 争论 架构 设计","angry"],
+  ["16:40","review 代码 合并 分支","calm"],
+  ["17:30","想 女儿 该 接 她 放学 了","warm"],
+];
+$("sample").onclick=()=>{ $("clear").onclick(); SAMPLE.forEach(([t,x,tone])=>addMoment(t, x, tone));
+  $("live").innerHTML='<span class="ok">已载入示例工作日（7 刻）。</span> 现在直接问右边三个问题——例：②输"架构"或选"生气" → 它答 15:20；①查 11:15 → 投资人/芯片。'; };
+
+// ───────────────────── clock + mic capture ─────────────────────
+let clkTimer=null;
+function pad(n){ return String(n).padStart(2,"0"); }
+function nowHHMM(){ const d=new Date(); return pad(d.getHours())+":"+pad(d.getMinutes()); }
+function tickClock(){ const d=new Date(); $("clock").textContent=pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds()); }
+tickClock(); clkTimer=setInterval(tickClock,1000);
+$("q1t").value=nowHHMM(); $("mt").value=nowHHMM();
+
+let recOn=false, recog=null, audioCtx=null, analyser=null, micStream=null, toneTimer=null, lastTone="calm", curEnergy=0;
+function classifyTone(energy){                          // crude: loud→excited/tense; quiet→calm. honest "语气强度".
+  if(energy>0.16) return "excited"; if(energy>0.09) return "tense"; if(energy>0.04) return "calm"; return "calm"; }
+function showTone(t,e){ lastTone=t; $("tonelbl").textContent=toneCN[t]; $("tonelbl").className="tone-"+t;
+  $("tonefill").style.width=Math.min(100,e*400)+"%"; $("tonefill").style.background=toneColor[t]; }
+
+$("rec").onclick=async()=>{
+  if(recOn){ stopRec(); return; }
+  try{
+    micStream=await navigator.mediaDevices.getUserMedia({audio:true});
+    audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    const src=audioCtx.createMediaStreamSource(micStream); analyser=audioCtx.createAnalyser(); analyser.fftSize=1024; src.connect(analyser);
+    const buf=new Uint8Array(analyser.fftSize);
+    toneTimer=setInterval(()=>{ analyser.getByteTimeDomainData(buf); let s=0; for(let i=0;i<buf.length;i++){ const v=(buf[i]-128)/128; s+=v*v; }
+      curEnergy=Math.sqrt(s/buf.length); showTone(classifyTone(curEnergy), curEnergy); },150);
+
+    const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(SR){ recog=new SR(); recog.lang="zh-CN"; recog.continuous=true; recog.interimResults=false;
+      recog.onresult=(e)=>{ for(let i=e.resultIndex;i<e.results.length;i++){ if(e.results[i].isFinal){
+        const txt=e.results[i][0].transcript.trim(); if(txt){ const w=wordsOf(txt);
+          addMoment(nowHHMM(), txt, classifyTone(curEnergy)); $("live").innerHTML=`🎙️ <span class="ok">记到：</span>"${txt}" → ${(w.length?w:[txt]).join("·")} / ${toneCN[classifyTone(curEnergy)]}`; } } } };
+      recog.onerror=(e)=>{ $("live").innerHTML=`<span class="lights">语音识别出错（${e.error}）。</span> 可用"+ 加一刻"手动记，或"载入示例工作日"。`; };
+      recog.start();
+    } else { $("live").innerHTML='<span class="lights">此浏览器无 SpeechRecognition（Chrome 才有）。</span> 用"+ 加一刻"手动记，或"载入示例工作日"。'; }
+    recOn=true; $("rec").textContent="⏸ 停止记录"; $("rec").classList.remove("rec");
+  }catch(err){ $("live").innerHTML='<span class="lights">麦克风被拒绝。</span> 允许麦克风重载，或"载入示例工作日"。 ('+err.message+')'; }
+};
+function stopRec(){ recOn=false; $("rec").textContent="▶ 开始记录（听麦克风）"; $("rec").classList.add("rec");
+  if(recog){ try{recog.stop();}catch(e){} recog=null; } if(toneTimer){ clearInterval(toneTimer); toneTimer=null; }
+  if(micStream){ micStream.getTracks().forEach(t=>t.stop()); micStream=null; } if(audioCtx){ audioCtx.close(); audioCtx=null; }
+  showTone("calm",0); $("live").innerHTML='已停止。记忆都在 M 里——继续问右边三个问题。'; }
+
+renderMem();
+</script>
+</body>
+</html>

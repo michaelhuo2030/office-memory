@@ -216,6 +216,18 @@ function addMoment(hhmm, text, tone){
   renderTimeline(); renderMem();
 }
 
+// ───────────────────── editable / reversible (the moat: 被遗忘权 = 一个减法) ─────────────────────
+const UNDO=[];
+function momentTerm(m){ return bindMul(timeKey(m.bucket), m.content); }   // this moment's term inside the one vector M
+function forgetBucket(bucket){
+  const rem=MOMENTS.filter(m=>m.bucket===bucket); if(!rem.length) return;
+  rem.forEach(m=>{ const t=momentTerm(m); for(let i=0;i<D;i++) M[i]-=t[i]; });   // exact subtraction = exact forget
+  MOMENTS=MOMENTS.filter(m=>m.bucket!==bucket);
+  UNDO.push({label:`忘掉 ${rem[0].hhmm}`, fn:()=>{ rem.forEach(m=>{ const t=momentTerm(m); for(let i=0;i<D;i++) M[i]+=t[i]; MOMENTS.push(m); }); }});
+  renderTimeline(); renderMem();
+}
+function undoLast(){ if(!UNDO.length) return; UNDO.pop().fn(); renderTimeline(); renderMem(); }
+
 // ───────────────────── queries ─────────────────────
 function wordScore(rec, w){                             // map recovered signal back to a READABLE word (max over its bigrams)
   let best=0; for(const t of tokensOf(w)) best=Math.max(best, cosine(rec, itemHV("topic:"+t))); return best;
@@ -254,18 +266,19 @@ const $=id=>document.getElementById(id);
 const toneColor={calm:"#58a6ff",warm:"#3fb950",excited:"#d29922",tense:"#ff9b72",angry:"#f85149"};
 const toneCN={calm:"平静",warm:"温暖",excited:"兴奋",tense:"紧张",angry:"生气"};
 function renderTimeline(){
-  $("timeline").innerHTML = MOMENTS.length ? MOMENTS.slice().sort((a,b)=>a.bucket-b.bucket).map(m=>
+  const undo = UNDO.length ? `<div class="stat" style="padding:0 0 5px"><a href="#" class="undo" style="color:var(--good)">↩ 撤销「${UNDO[UNDO.length-1].label}」(精确还原)</a></div>` : '';
+  $("timeline").innerHTML = undo + (MOMENTS.length ? MOMENTS.slice().sort((a,b)=>a.bucket-b.bucket).map(m=>
     `<div class="moment"><div class="t">${m.hhmm}</div><div class="c">${
       m.words.map(k=>`<span class="chip">${k}</span>`).join("")
-    } <span class="chip tone-${m.tone}">${toneCN[m.tone]}</span></div></div>`).join("")
-    : '<div class="stat" style="padding-top:8px">还没有记忆。</div>';
+    } <span class="chip tone-${m.tone}">${toneCN[m.tone]}</span> <a href="#" class="fg" data-b="${m.bucket}" style="color:#f85149;font-size:11px">🗑忘掉</a></div></div>`).join("")
+    : '<div class="stat" style="padding-top:8px">还没有记忆。</div>');
 }
 function renderMem(){
   const n=MOMENTS.length;
   if(!n){ $("memsize").innerHTML='M：空 <small>still empty</small>'; $("capfill").style.width="0"; $("caplbl").textContent=""; return; }
   const int8KB=(D/1024).toFixed(1), packKB=(D/8/1024).toFixed(2);
   $("memsize").innerHTML=`M = 1 个向量 <small>D=${D.toLocaleString()} · ≈${int8KB} KB (int8) / ${packKB} KB (sign-packed)</small>`;
-  $("memnote").innerHTML=`这 ${n} 刻经历 = 上面这<b>一个</b>向量；原始录音已丢（私有）。`;
+  $("memnote").innerHTML=`这 ${n} 刻经历 = 上面这<b>一个</b>向量；原始录音已丢（私有）。<b style="color:#f85149">🗑 任意一刻可精确忘掉</b>（被遗忘权 = 减法）·可撤销——NN 记忆做不到。`;
   $("capfill").style.width=Math.min(100,100*n/CAP)+"%";
   $("caplbl").innerHTML=`容量 ${n} / ~${CAP} 刻 <span class="stat">(L12 定理 ~D/20，硅海马体不是无限皮层)</span>`;
 }
@@ -295,7 +308,7 @@ $("q3b").onclick=()=>{ const r=querySimilar($("q3t").value); if(!r){ $("q3a").in
 
 $("add").onclick=()=>{ const hhmm=$("mt").value||nowHHMM(), text=$("mtext").value.trim(), tone=$("mtone").value;
   if(!text) return; addMoment(hhmm, text, tone); $("mtext").value=""; };
-$("clear").onclick=()=>{ M=new Float32Array(D); MOMENTS=[]; renderTimeline(); renderMem();
+$("clear").onclick=()=>{ M=new Float32Array(D); MOMENTS=[]; UNDO.length=0; renderTimeline(); renderMem();
   $("q1a").innerHTML='<em>选个时间 → unbind 出那一刻。</em>'; $("q2a").innerHTML='<em>输入词/情绪 → unbind 出时间。</em>'; $("q3a").innerHTML='<em>—</em>'; };
 
 // sample work-day — instant, filmable, always works (small text, no freeze)
@@ -351,6 +364,12 @@ function stopRec(){ recOn=false; $("rec").textContent="▶ 开始记录（听麦
   if(micStream){ micStream.getTracks().forEach(t=>t.stop()); micStream=null; } if(audioCtx){ audioCtx.close(); audioCtx=null; }
   showTone("calm",0); $("live").innerHTML='已停止。记忆都在 M 里——继续问右边三个问题。'; }
 
+// editable: forget a moment (subtraction) / undo (exact) — event delegation (timeline re-renders)
+document.addEventListener('click', e=>{
+  const fg=e.target.closest('.fg'); if(fg){ e.preventDefault(); forgetBucket(+fg.dataset.b);
+    $("live").innerHTML='🗑 <span style="color:#f85149">已精确忘掉那一刻</span>（从 M 里减掉）·可「↩撤销」精确还原。'; return; }
+  const un=e.target.closest('.undo'); if(un){ e.preventDefault(); undoLast(); $("live").innerHTML='↩ 已精确还原。'; return; }
+});
 renderMem();
 </script>
 </body>
